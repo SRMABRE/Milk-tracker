@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>Doodh Hisab - Daily Milk & Dairy Tracker</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 80px; }
+    header {
+      background: var(--primary); color: white; padding: 16px;
+      position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { font-size: 1.25rem; }
+    .container { max-width: 600px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 16px;
+      margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+    }
+    .card h2 { font-size: 1.05rem; margin-bottom: 12px; color: var(--primary-dark); display: flex; justify-content: space-between; align-items: center; }
+    
+    /* Dashboard Summary */
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .stat-box { background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+    .stat-box small { color: var(--muted); font-size: 0.78rem; display: block; }
+    .stat-box strong { font-size: 1.2rem; display: block; margin-top: 4px; }
+    .due-box { background: #fef2f2; border-color: #fecaca; }
+    .due-box strong { color: var(--danger); }
+    .paid-box { background: #f0fdf4; border-color: #bbf7d0; }
+    .paid-box strong { color: var(--success); }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; }
+    .tab-btn {
+      flex: 1; padding: 10px 8px; border: none; border-radius: 8px;
+      background: #e2e8f0; color: var(--text); font-weight: 600; font-size: 0.85rem; cursor: pointer; white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--primary); color: white; }
+
+    /* Forms */
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 0.95rem; background: white;
+    }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    
+    .btn {
+      width: 100%; padding: 11px; border: none; border-radius: 8px;
+      font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-top: 6px;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:active { background: var(--primary-dark); }
+    .btn-outline { background: white; border: 1px solid var(--primary); color: var(--primary); }
+    .btn-danger { background: #fee2e2; color: var(--danger); padding: 5px 10px; font-size: 0.8rem; width: auto; }
+    .btn-sm { padding: 7px 12px; font-size: 0.82rem; width: auto; }
+
+    /* Checkbox pill */
+    .check-pill {
+      display: flex; align-items: center; gap: 8px; background: #fffbeb;
+      padding: 10px; border-radius: 8px; border: 1px solid #fde68a; margin-bottom: 10px; cursor: pointer;
+    }
+    .check-pill input { width: auto; transform: scale(1.2); }
+
+    /* List items */
+    .entry-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .entry-item:last-child { border-bottom: none; }
+    .badge {
+      font-size: 0.72rem; padding: 2px 7px; border-radius: 12px; font-weight: 600;
+    }
+    .badge-morning { background: #fef3c7; color: #92400e; }
+    .badge-evening { background: #e0e7ff; color: #3730a3; }
+    .badge-nomilk { background: #fee2e2; color: #991b1b; }
+    .badge-extra { background: #dcfce7; color: #166534; }
+    .badge-pay { background: #f3e8ff; color: #6b21a8; }
+
+    .hidden { display: none; }
+    .auto-calc { font-weight: bold; color: var(--primary); text-align: right; font-size: 0.9rem; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🥛 Doodh Hisab</h1>
+  <button id="installBtn" class="btn btn-sm" style="background:white; color:var(--primary); display:none;">+ Install App</button>
+</header>
+
+<div class="container">
+
+  <!-- Summary Card -->
+  <div class="card">
+    <h2>
+      <span>Hisab Summary</span>
+      <input type="month" id="monthFilter" style="width:auto; padding:4px 8px; font-size:0.85rem;">
+    </h2>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <small>Is Mahine ka Doodh</small>
+        <strong id="monthLitres">0 L</strong>
+      </div>
+      <div class="stat-box">
+        <small>Is Mahine ka Bill</small>
+        <strong id="monthBill">₹0</strong>
+      </div>
+      <div class="stat-box paid-box">
+        <small>Total Jama (Paid)</small>
+        <strong id="totalPaid">₹0</strong>
+      </div>
+      <div class="stat-box due-box">
+        <small>Baaki Balance (Due)</small>
+        <strong id="totalDue">₹0</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('milkTab', this)">+ Milk Entry</button>
+    <button class="tab-btn" onclick="switchTab('extraTab', this)">+ Dahi/Extra</button>
+    <button class="tab-btn" onclick="switchTab('payTab', this)">₹ Payment</button>
+    <button class="tab-btn" onclick="switchTab('reportTab', this)">📊 Report & Backup</button>
+  </div>
+
+  <!-- TAB 1: MILK ENTRY -->
+  <div id="milkTab" class="card tab-content">
+    <h2>Daily Milk Entry</h2>
+    <div class="row">
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="milkDate">
+      </div>
+      <div class="form-group">
+        <label>Shift</label>
+        <select id="milkShift">
+          <option value="Morning">Morning (Subah)</option>
+          <option value="Evening">Evening (Shaam)</option>
+        </select>
+      </div>
+    </div>
+
+    <label class="check-pill">
+      <input type="checkbox" id="noMilkCheck" onchange="toggleNoMilk()">
+      <span>Aaj doodh nahi liya (No Milk)</span>
+    </label>
+
+    <div id="milkInputs" class="row">
+      <div class="form-group">
+        <label>Litres (e.g. 1.5)</label>
+        <input type="number" id="milkLitres" step="0.1" placeholder="1.0" oninput="calcMilkAmount()">
+      </div>
+      <div class="form-group">
+        <label>Rate / Litre (₹)</label>
+        <input type="number" id="milkRate" step="1" placeholder="60" oninput="calcMilkAmount()">
+      </div>
+    </div>
+    <div id="milkPreview" class="auto-calc">Total: ₹0</div>
+    <button class="btn btn-primary" onclick="saveMilkEntry()">Save Milk Entry</button>
+  </div>
+
+  <!-- TAB 2: EXTRA DAIRY ITEMS -->
+  <div id="extraTab" class="card tab-content hidden">
+    <h2>Extra Dairy Items (Dahi, Paneer, etc.)</h2>
+    <div class="row">
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="extraDate">
+      </div>
+      <div class="form-group">
+        <label>Item Name</label>
+        <input type="text" id="extraName" placeholder="e.g. Dahi 500g, Paneer">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Amount (₹)</label>
+      <input type="number" id="extraAmount" placeholder="50">
+    </div>
+    <button class="btn btn-primary" onclick="saveExtraEntry()">Add Extra Item</button>
+  </div>
+
+  <!-- TAB 3: PAYMENT TRACKING -->
+  <div id="payTab" class="card tab-content hidden">
+    <h2>Record Payment (Jama Karein)</h2>
+    <div class="row">
+      <div class="form-group">
+        <label>Payment Date</label>
+        <input type="date" id="payDate">
+      </div>
+      <div class="form-group">
+        <label>Amount Paid (₹)</label>
+        <input type="number" id="payAmount" placeholder="1500">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Note (UPI / Cash)</label>
+      <input type="text" id="payNote" placeholder="e.g. GPay se diya">
+    </div>
+    <button class="btn btn-primary" onclick="savePayment()">Save Payment</button>
+  </div>
+
+  <!-- TAB 4: REPORT, REMINDER & BACKUP -->
+  <div id="reportTab" class="card tab-content hidden">
+    <h2>Custom Date Range Total</h2>
+    <div class="row">
+      <div class="form-group">
+        <label>From Date</label>
+        <input type="date" id="rangeStart">
+      </div>
+      <div class="form-group">
+        <label>To Date</label>
+        <input type="date" id="rangeEnd">
+      </div>
+    </div>
+    <button class="btn btn-outline" onclick="calcCustomRange()">Calculate Range</button>
+    <div id="rangeResult" style="margin-top:10px; font-weight:600; color:var(--primary-dark);"></div>
+
+    <hr style="margin:16px 0; border:0; border-top:1px solid var(--border);">
+
+    <h2>⏰ Daily Reminder</h2>
+    <p style="font-size:0.82rem; color:var(--muted); margin-bottom:8px;">
+      Rozana yaad dilane ke liye time set karein (App khula ya background mein active hone par alert aayega):
+    </p>
+    <div class="row">
+      <input type="time" id="reminderTime" value="10:30">
+      <button class="btn btn-primary" style="margin-top:0;" onclick="setReminder()">Set Reminder</button>
+    </div>
+    <small id="reminderStatus" style="color:var(--success); display:block; margin-top:6px;"></small>
+
+    <hr style="margin:16px 0; border:0; border-top:1px solid var(--border);">
+
+    <h2>💾 Backup & Excel Export</h2>
+    <div class="row">
+      <button class="btn btn-outline" onclick="exportCSV()">Export Excel (CSV)</button>
+      <button class="btn btn-outline" onclick="downloadJSON()">Backup JSON</button>
+    </div>
+    <div style="margin-top:10px;">
+      <label>Restore from JSON Backup:</label>
+      <input type="file" id="restoreFile" accept=".json" onchange="restoreJSON(event)">
+    </div>
+  </div>
+
+  <!-- RECENT HISTORY -->
+  <div class="card">
+    <h2>Recent Records</h2>
+    <div id="historyList"></div>
+  </div>
+
+</div>
+
+<script>
+  // --- STATE & STORAGE ---
+  let db = JSON.parse(localStorage.getItem('doodhHisabDB')) || {
+    entries: [], // { id, date, type: 'milk'|'extra'|'payment', shift, litres, rate, amount, note, noMilk }
+    defaultRate: 60,
+    reminderTime: '10:30',
+    lastRemindedDate: ''
+  };
+
+  function saveDB() {
+    localStorage.setItem('doodhHisabDB', JSON.stringify(db));
+    renderAll();
+  }
+
+  // --- INITIALIZATION ---
+  const todayStr = new Date().toISOString().split('T')[0];
+  document.getElementById('milkDate').value = todayStr;
+  document.getElementById('extraDate').value = todayStr;
+  document.getElementById('payDate').value = todayStr;
+  document.getElementById('rangeStart').value = todayStr.slice(0, 8) + '01';
+  document.getElementById('rangeEnd').value = todayStr;
+  document.getElementById('monthFilter').value = todayStr.slice(0, 7);
+  document.getElementById('milkRate').value = db.defaultRate || 60;
+  document.getElementById('reminderTime').value = db.reminderTime || '10:30';
+
+  document.getElementById('monthFilter').addEventListener('change', renderAll);
+
+  function switchTab(tabId, btn) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById(tabId).classList.remove('hidden');
+    btn.classList.add('active');
+  }
+
+  // --- MILK ENTRY ---
+  function toggleNoMilk() {
+    const isNo = document.getElementById('noMilkCheck').checked;
+    document.getElementById('milkInputs').style.opacity = isNo ? '0.4' : '1';
+    document.getElementById('milkLitres').disabled = isNo;
+    document.getElementById('milkRate').disabled = isNo;
+    calcMilkAmount();
+  }
+
+  function calcMilkAmount() {
+    if (document.getElementById('noMilkCheck').checked) {
+      document.getElementById('milkPreview').innerText = 'No Milk (₹0)';
+      return;
+    }
+    const l = parseFloat(document.getElementById('milkLitres').value) || 0;
+    const r = parseFloat(document.getElementById('milkRate').value) || 0;
+    document.getElementById('milkPreview').innerText = `Total: ₹${(l * r).toFixed(2)}`;
+  }
+
+  function saveMilkEntry() {
+    const date = document.getElementById('milkDate').value;
+    const shift = document.getElementById('milkShift').value;
+    const noMilk = document.getElementById('noMilkCheck').checked;
+    const litres = noMilk ? 0 : (parseFloat(document.getElementById('milkLitres').value) || 0);
+    const rate = parseFloat(document.getElementById('milkRate').value) || 0;
+
+    if (!date) return alert('Date select karein');
+    if (!noMilk && litres <= 0) return alert('Litres enter karein ya "No Milk" select karein');
+
+    if (rate > 0) db.defaultRate = rate;
+
+    db.entries.push({
+      id: Date.now(),
+      date,
+      type: 'milk',
+      shift,
+      noMilk,
+      litres,
+      rate: noMilk ? 0 : rate,
+      amount: noMilk ? 0 : Number((litres * rate).toFixed(2)),
+      note: noMilk ? 'No Milk' : `${litres}L @ ₹${rate}/L`
+    });
+
+    document.getElementById('milkLitres').value = '';
+    document.getElementById('noMilkCheck').checked = false;
+    toggleNoMilk();
+    saveDB();
+    alert('Milk entry save ho gayi!');
+  }
+
+  // --- EXTRA ITEMS ---
+  function saveExtraEntry() {
+    const date = document.getElementById('extraDate').value;
+    const name = document.getElementById('extraName').value.trim();
+    const amount = parseFloat(document.getElementById('extraAmount').value) || 0;
+
+    if (!date || !name || amount <= 0) return alert('Saari details sahi se bharein');
+
+    db.entries.push({
+      id: Date.now(),
+      date,
+      type: 'extra',
+      amount,
+      note: name
+    });
+
+    document.getElementById('extraName').value = '';
+    document.getElementById('extraAmount').value = '';
+    saveDB();
+    alert('Extra item add ho gaya!');
+  }
+
+  // --- PAYMENTS ---
+  function savePayment() {
+    const date = document.getElementById('payDate').value;
+    const amount = parseFloat(document.getElementById('payAmount').value) || 0;
+    const note = document.getElementById('payNote').value.trim() || 'Payment';
+
+    if (!date || amount <= 0) return alert('Valid amount enter karein');
+
+    db.entries.push({
+      id: Date.now(),
+      date,
+      type: 'payment',
+      amount,
+      note
+    });
+
+    document.getElementById('payAmount').value = '';
+    document.getElementById('payNote').value = '';
+    saveDB();
+    alert('Payment record ho gayi!');
+  }
+
+  function deleteEntry(id) {
+    if (!confirm('Kya aap is record ko delete karna chahte hain?')) return;
+    db.entries = db.entries.filter(e => e.id !== id);
+    saveDB();
+  }
+
+  // --- CALCULATIONS & RENDER ---
+  function renderAll() {
+    const selectedMonth = document.getElementById('monthFilter').value;
+    let monthLitres = 0, monthBill = 0, overallBill = 0, overallPaid = 0;
+
+    db.entries.forEach(e => {
+      if (e.type === 'milk' || e.type === 'extra') {
+        overallBill += e.amount;
+        if (e.date.startsWith(selectedMonth)) {
+          monthBill += e.amount;
+          if (e.type === 'milk') monthLitres += (e.litres || 0);
+        }
+      } else if (e.type === 'payment') {
+        overallPaid += e.amount;
+      }
+    });
+
+    document.getElementById('monthLitres').innerText = `${monthLitres.toFixed(1)} L`;
+    document.getElementById('monthBill').innerText = `₹${monthBill.toFixed(0)}`;
+    document.getElementById('totalPaid').innerText = `₹${overallPaid.toFixed(0)}`;
+    document.getElementById('totalDue').innerText = `₹${(overallBill - overallPaid).toFixed(0)}`;
+
+    // Render History (Sorted latest first)
+    const list = document.getElementById('historyList');
+    const sorted = [...db.entries].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+    if (sorted.length === 0) {
+      list.innerHTML = '<p style="color:var(--muted); font-size:0.9rem;">Abhi koi entry nahi hai.</p>';
+      return;
+    }
+
+    list.innerHTML = sorted.slice(0, 30).map(e => {
+      let badge = '';
+      if (e.type === 'milk') {
+        badge = e.noMilk
+          ? `<span class="badge badge-nomilk">${e.shift} • No Milk</span>`
+          : `<span class="badge ${e.shift === 'Morning' ? 'badge-morning' : 'badge-evening'}">${e.shift}</span>`;
+      } else if (e.type === 'extra') {
+        badge = `<span class="badge badge-extra">Extra</span>`;
+      } else {
+        badge = `<span class="badge badge-pay">Paid</span>`;
+      }
+
+      return `
+        <div class="entry-item">
+          <div>
+            <div style="font-weight:600; font-size:0.92rem;">${e.date} ${badge}</div>
+            <div style="font-size:0.82rem; color:var(--muted);">${e.note}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <strong style="color:${e.type === 'payment' ? 'var(--success)' : 'var(--text)'}">
+              ${e.type === 'payment' ? '-' : ''}₹${e.amount}
+            </strong>
+            <button class="btn btn-danger" onclick="deleteEntry(${e.id})">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function calcCustomRange() {
+    const start = document.getElementById('rangeStart').value;
+    const end = document.getElementById('rangeEnd').value;
+    if (!start || !end) return alert('Dono dates select karein');
+
+    let litres = 0, milkCost = 0, extraCost = 0, paid = 0;
+    db.entries.forEach(e => {
+      if (e.date >= start && e.date <= end) {
+        if (e.type === 'milk') { litres += (e.litres || 0); milkCost += e.amount; }
+        if (e.type === 'extra') { extraCost += e.amount; }
+        if (e.type === 'payment') { paid += e.amount; }
+      }
+    });
+
+    document.getElementById('rangeResult').innerHTML = `
+      Total Milk: ${litres.toFixed(1)} L (₹${milkCost})<br>
+      Extra Items: ₹${extraCost} | Total Bill: ₹${milkCost + extraCost}<br>
+      Paid in Range: ₹${paid}
+    `;
+  }
+
+  // --- DAILY REMINDER ---
+  function setReminder() {
+    const timeVal = document.getElementById('reminderTime').value;
+    db.reminderTime = timeVal;
+    saveDB();
+    if ('Notification' in window) {
+      Notification.requestPermission().then(perm => {
+        if (perm === 'granted') {
+          document.getElementById('reminderStatus').innerText = `Reminder set for ${timeVal} daily!`;
+        } else {
+          alert('Browser notification permission allow karein.');
+        }
+      });
+    }
+  }
+
+  setInterval(() => {
+    const now = new Date();
+    const currentHM = now.toTimeString().slice(0, 5);
+    const today = now.toISOString().split('T')[0];
+
+    if (currentHM === db.reminderTime && db.lastRemindedDate !== today) {
+      const hasTodayEntry = db.entries.some(e => e.date === today && e.type === 'milk');
+      if (!hasTodayEntry && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('🥛 Doodh Hisab Reminder', {
+          body: 'Aaj doodh liya ya nahi? Apni entry darj karein!'
+        });
+      }
+      db.lastRemindedDate = today;
+      saveDB();
+    }
+  }, 30000);
+
+  // --- EXPORT & BACKUP ---
+  function exportCSV() {
+    let csv = 'Date,Type,Shift,Litres,Rate,Amount,Note\n';
+    db.entries.forEach(e => {
+      csv += `${e.date},${e.type},${e.shift || '-'},${e.litres || 0},${e.rate || 0},${e.amount},"${e.note}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Doodh_Hisab_${todayStr}.csv`;
+    a.click();
+  }
+
+  function downloadJSON() {
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Doodh_Hisab_Backup_${todayStr}.json`;
+    a.click();
+  }
+
+  function restoreJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (parsed.entries) {
+          db = parsed;
+          saveDB();
+          alert('Backup successfully restore ho gaya!');
+        }
+      } catch (err) {
+        alert('Invalid JSON file');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // --- PWA INSTALL & OFFLINE SUPPORT ---
+  const manifest = {
+    name: "Doodh Hisab",
+    short_name: "DoodhHisab",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#f1f5f9",
+    theme_color: "#0f766e",
+    icons: [{
+      src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥛</text></svg>",
+      sizes: "192x192",
+      type: "image/svg+xml"
+    }]
+  };
+  const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+  const manifestLink = document.createElement('link');
+  manifestLink.rel = 'manifest';
+  manifestLink.href = URL.createObjectURL(manifestBlob);
+  document.head.appendChild(manifestLink);
+
+  if ('serviceWorker' in navigator) {
+    const swCode = `
+      self.addEventListener('fetch', event => {
+        event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+      });
+    `;
+    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+  }
+
+  let deferredPrompt;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('installBtn').style.display = 'inline-block';
+  });
+
+  document.getElementById('installBtn').addEventListener('click', () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      deferredPrompt = null;
+    }
+  });
+
+  renderAll();
+</script>
+</body>
+</html>
