@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f766e" />
-  <title>MilkLedger - Daily Milk & Dairy Tracker</title>
+  <title>MilkLedger Pro - Daily Milk & Dairy Tracker</title>
   <style>
     :root {
       --primary: #0f766e;
@@ -18,7 +18,7 @@
       --border: #e2e8f0;
       --radius: 12px;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; transition: background 0.2s, color 0.2s; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); padding-bottom: 90px; animation: fadeIn 0.4s ease-in-out; }
     
     @keyframes fadeIn {
@@ -39,7 +39,6 @@
       background: var(--card); border-radius: var(--radius); padding: 18px;
       margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
       border: 1px solid var(--border);
-      animation: fadeIn 0.3s ease-in-out;
     }
     .card h2 { font-size: 1.05rem; margin-bottom: 14px; color: var(--primary-dark); display: flex; justify-content: space-between; align-items: center; }
     
@@ -82,7 +81,7 @@
     .btn-primary { background: var(--primary); color: white; }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-outline { background: white; border: 1px solid var(--primary); color: var(--primary); }
-    .btn-success { background: #25d366; color: white; } /* WhatsApp Green */
+    .btn-success { background: #25d366; color: white; }
     .btn-danger { background: #fee2e2; color: var(--danger); padding: 6px 10px; font-size: 0.8rem; width: auto; border-radius: 6px; }
     .btn-sm { padding: 6px 10px; font-size: 0.8rem; width: auto; }
 
@@ -96,7 +95,7 @@
       display: flex; align-items: center; gap: 8px; background: #fffbeb;
       padding: 10px; border-radius: 8px; border: 1px solid #fde68a; margin-bottom: 12px; cursor: pointer;
     }
-    .check-pill input { width: auto; transform: scale(1.2); accent-color: var(--warning); }
+    .check-pill input { width: auto; transform: scale(1.2); accent-color: var(--danger); }
 
     /* List items */
     .entry-item {
@@ -116,6 +115,14 @@
     .hidden { display: none; }
     .auto-calc { font-weight: bold; color: var(--primary); text-align: right; font-size: 0.92rem; margin-top: 6px; }
 
+    /* Reminder Modal Banner */
+    #reminderBanner {
+      position: fixed; bottom: 20px; left: 20px; right: 20px; max-width: 560px; margin: 0 auto;
+      background: #1e293b; color: white; padding: 16px; border-radius: 12px; z-index: 1000;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3); display: none; align-items: center; justify-content: space-between;
+    }
+    #reminderBanner button { background: var(--primary); color: white; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+
     /* Footer Branding */
     footer.app-footer {
       text-align: center; padding: 20px; color: var(--muted); font-size: 0.85rem; margin-top: 20px;
@@ -126,10 +133,8 @@
 <body>
 
 <header>
-  <h1>🥛 MilkLedger</h1>
-  <div style="display:flex; gap:8px; align-items:center;">
-    <button id="installBtn" class="btn btn-sm" style="background:white; color:var(--primary); display:none;">Install App</button>
-  </div>
+  <h1>🥛 MilkLedger Pro</h1>
+  <button id="installBtn" class="btn btn-sm" style="background:white; color:var(--primary); display:none;">Install App</button>
 </header>
 
 <div class="container">
@@ -269,7 +274,7 @@
 
     <hr style="margin:16px 0; border:0; border-top:1px solid var(--border);">
 
-    <h2>⏰ Daily Reminder</h2>
+    <h2>⏰ Daily Reminder & Alerts</h2>
     <p style="font-size:0.82rem; color:var(--muted); margin-bottom:8px;">
       Set your preferred daily reminder time:
     </p>
@@ -300,13 +305,22 @@
 
 </div>
 
+<!-- In-App Reminder Banner Modal -->
+<div id="reminderBanner">
+  <div>
+    <strong>🥛 Daily Milk Reminder!</strong>
+    <p style="font-size:0.82rem; color:#94a3b8; margin-top:2px;">Did you log your milk entry for today?</p>
+  </div>
+  <button onclick="closeReminderBanner()">Got it</button>
+</div>
+
 <footer class="app-footer">
-  MilkLedger Tracker &bull; Designed by <span>Mautasim</span>
+  MilkLedger Pro &bull; Designed by <span>Mautasim</span>
 </footer>
 
 <script>
   // --- STATE & STORAGE ---
-  let db = JSON.parse(localStorage.getItem('milkLedgerDB')) || {
+  let db = JSON.parse(localStorage.getItem('milkLedgerProDB')) || {
     entries: [],
     defaultRate: 60,
     reminderTime: '10:30',
@@ -314,7 +328,7 @@
   };
 
   function saveDB() {
-    localStorage.setItem('milkLedgerDB', JSON.stringify(db));
+    localStorage.setItem('milkLedgerProDB', JSON.stringify(db));
     renderAll();
   }
 
@@ -542,20 +556,20 @@
     `;
   }
 
-  // --- DAILY REMINDER ---
+  // --- DAILY REMINDER & BULLET-PROOF NOTIFICATIONS ---
   function setReminder() {
     const timeVal = document.getElementById('reminderTime').value;
     db.reminderTime = timeVal;
     saveDB();
+    document.getElementById('reminderStatus').innerText = `Daily reminder set successfully for ${timeVal}!`;
+    
     if ('Notification' in window) {
-      Notification.requestPermission().then(perm => {
-        if (perm === 'granted') {
-          document.getElementById('reminderStatus').innerText = `Reminder set for ${timeVal} daily!`;
-        } else {
-          alert('Please allow browser notifications.');
-        }
-      });
+      Notification.requestPermission();
     }
+  }
+
+  function closeReminderBanner() {
+    document.getElementById('reminderBanner').style.display = 'none';
   }
 
   setInterval(() => {
@@ -565,15 +579,21 @@
 
     if (currentHM === db.reminderTime && db.lastRemindedDate !== today) {
       const hasTodayEntry = db.entries.some(e => e.date === today && e.type === 'milk');
-      if (!hasTodayEntry && 'Notification' in window && Notification.permission === 'granted') {
-        new Notification('🥛 MilkLedger Reminder', {
-          body: 'Did you receive milk today? Don’t forget to log your entry!'
-        });
+      if (!hasTodayEntry) {
+        // 1. Show In-App Banner (Guaranteed to show if app is open)
+        document.getElementById('reminderBanner').style.display = 'flex';
+
+        // 2. Try browser push notification if permitted
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('🥛 MilkLedger Pro Reminder', {
+            body: 'Did you receive milk today? Don’t forget to log your entry!'
+          });
+        }
       }
       db.lastRemindedDate = today;
       saveDB();
     }
-  }, 30000);
+  }, 20000);
 
   // --- EXPORT & BACKUP ---
   function exportCSV() {
@@ -584,7 +604,7 @@
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `MilkLedger_${todayStr}.csv`;
+    a.download = `MilkLedger_Pro_${todayStr}.csv`;
     a.click();
   }
 
@@ -592,7 +612,7 @@
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `MilkLedger_Backup_${todayStr}.json`;
+    a.download = `MilkLedger_Pro_Backup_${todayStr}.json`;
     a.click();
   }
 
@@ -617,7 +637,7 @@
 
   // --- PWA SETUP ---
   const manifest = {
-    name: "MilkLedger",
+    name: "MilkLedger Pro",
     short_name: "MilkLedger",
     start_url: ".",
     display: "standalone",
